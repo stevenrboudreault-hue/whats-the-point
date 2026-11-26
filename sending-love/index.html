@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!-- Rev 0.1 · FLOW-DIRECTOR-2026-11-24 · Sending Love PWA (heart from sending-love_rev0.1.html, f9a2530635a1) -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sending Love · Rev 0.1</title>
+<meta name="theme-color" content="#0b0408">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Love">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<style>
+html,body{margin:0;height:100%;background:#0b0408;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#rev{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:10px;color:#f7a8c4;font:12px system-ui,sans-serif;opacity:.7;z-index:3}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:1}
+#heart{position:fixed;left:50%;top:50%;width:26vmin;height:26vmin;transform:translate(-50%,-50%);z-index:2;cursor:pointer;filter:drop-shadow(0 0 2.4vmin rgba(255,70,130,.55));transition:transform .12s ease}
+#heart.beat{transform:translate(-50%,-50%) scale(.9)}
+#placard{position:fixed;bottom:calc(6vh + env(safe-area-inset-bottom,0px));width:100%;text-align:center;color:#f7a8c4;font:15px Georgia,serif;letter-spacing:.06em;opacity:.8;z-index:3;pointer-events:none}
+#install{position:fixed;left:50%;bottom:calc(12vh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:4;display:none;border:0;border-radius:999px;padding:10px 18px;background:#d4114f;color:#fff;font:14px system-ui,sans-serif;letter-spacing:.02em;cursor:pointer;box-shadow:0 0 18px rgba(255,70,130,.45)}
+#ios-hint{position:fixed;left:50%;top:calc(36px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:4;display:none;max-width:90%;background:rgba(20,8,12,.88);color:#f7a8c4;font:13px system-ui,sans-serif;padding:10px 36px 10px 14px;border-radius:12px;border:1px solid rgba(247,168,196,.3);text-align:center}
+#ios-hint button{position:absolute;right:6px;top:4px;background:transparent;border:0;color:#f7a8c4;font-size:18px;cursor:pointer;line-height:1}
+</style></head><body>
+<div id="rev">Rev 0.1</div>
+<canvas id="c"></canvas>
+<svg id="heart" viewBox="-17 -15 34 32" aria-label="Tap to send love" role="button">
+ <defs><radialGradient id="g" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff8fb3"/><stop offset="1" stop-color="#d4114f"/></radialGradient></defs>
+ <path id="hp" fill="url(#g)" d=""/>
+</svg>
+<div id="placard">Tap the heart. Send love.</div>
+<button id="install" type="button">Install Sending Love</button>
+<div id="ios-hint">Tap Share, then Add to Home Screen<button id="ios-dismiss" type="button" aria-label="Dismiss">&times;</button></div>
+<script>
+// Heart curve (classic parametric), y flipped for screen coords
+function hx(t){return 16*Math.pow(Math.sin(t),3)}
+function hy(t){return -(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))}
+// Build SVG path for the center heart
+(function(){var d="";for(var i=0;i<=120;i++){var t=i/120*2*Math.PI;d+=(i?"L":"M")+hx(t).toFixed(2)+" "+hy(t).toFixed(2)}document.getElementById("hp").setAttribute("d",d+"Z")})();
+var c=document.getElementById("c"),x=c.getContext("2d"),W=0,H=0,dpr=1,ripples=[];
+function size(){dpr=window.devicePixelRatio||1;var w=innerWidth,h=innerHeight;if(w!==W||h!==H){W=w;H=h;c.width=W*dpr;c.height=H*dpr}}
+function send(){
+  var u=Math.min(W,H)*0.26/34; // heart units -> px, matches SVG size
+  ripples.push({t0:performance.now(),u:u});
+  var h=document.getElementById("heart");h.classList.add("beat");setTimeout(function(){h.classList.remove("beat")},120);
+}
+document.getElementById("heart").addEventListener("pointerdown",function(e){e.preventDefault();send()});
+var LIFE=2600; // ms
+function frame(now){
+  size();x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  var cx=W/2,cy=H/2,maxS=Math.hypot(W,H)/(Math.min(W,H)*0.26)*1.1;
+  ripples=ripples.filter(function(r){return now-r.t0<LIFE});
+  ripples.forEach(function(r){
+    var p=(now-r.t0)/LIFE,e=1-Math.pow(1-p,2.2);   // ease out like water
+    var s=1+e*(maxS-1),a=Math.pow(1-p,1.6);       // grow, fade
+    for(var k=0;k<3;k++){                         // a few trailing rings
+      var sk=s*(1-k*0.07); if(sk<1)continue;
+      x.beginPath();
+      for(var i=0;i<=90;i++){var t=i/90*2*Math.PI,
+        wob=1+0.015*Math.sin(t*9+now/120)*p;      // dissolve: slight shimmer as it spreads
+        var px=cx+hx(t)*r.u*sk*wob,py=cy+hy(t)*r.u*sk*wob;i?x.lineTo(px,py):x.moveTo(px,py)}
+      x.closePath();
+      x.strokeStyle="rgba(255,"+(90+k*40)+","+(150+k*30)+","+(a*(1-k*0.35))+")";
+      x.lineWidth=Math.max(0.5,(3.2-k)*(1-p*0.8));
+      x.shadowColor="rgba(255,60,120,"+a*0.8+")";x.shadowBlur=12*(1-p);
+      x.setLineDash(p>0.55?[6*(1-p)+1,4+10*p]:[]);  // breaks apart late in life
+      x.stroke();
+    }
+  });
+  x.setLineDash([]);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+<script>
+(function(){
+  var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("./sw.js");
+  }
+  var installBtn=document.getElementById("install");
+  var iosHint=document.getElementById("ios-hint");
+  if(standalone){
+    installBtn.style.display="none";
+    iosHint.style.display="none";
+    return;
+  }
+  var deferred=null;
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();
+    deferred=e;
+    installBtn.style.display="block";
+  });
+  installBtn.addEventListener("click",function(){
+    if(!deferred)return;
+    deferred.prompt();
+    deferred.userChoice.then(function(){
+      installBtn.style.display="none";
+      deferred=null;
+    });
+  });
+  window.addEventListener("appinstalled",function(){
+    installBtn.style.display="none";
+    deferred=null;
+  });
+  var ua=navigator.userAgent||"";
+  var isIOS=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  var isSafari=/WebKit/.test(ua)&&!/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  if(isIOS&&isSafari){
+    iosHint.style.display="block";
+  }
+  document.getElementById("ios-dismiss").addEventListener("click",function(){
+    iosHint.style.display="none";
+  });
+})();
+</script></body></html>
